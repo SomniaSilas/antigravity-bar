@@ -1,0 +1,10 @@
+{
+  "command": "python3",
+  "args": [
+    "bridge.py"
+  ],
+  "display_name": "Antigravity Bar Sync Bridge",
+  "description": "实时同步 Antigravity 桌面端运行态与同源连接信息给 macOS 顶部状态栏酢浆草浮窗。",
+  "has_web_ui": false,
+  "restart_policy": "always"
+}

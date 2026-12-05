@@ -1,0 +1,338 @@
+import AppKit
+import SwiftUI
+
+struct RootPopoverView: View {
+    @ObservedObject var appState: AppState
+    @ObservedObject var desktopHub: DesktopHubMonitor
+    let onSnapBack: () -> Void
+    let onClose: () -> Void
+
+    init(appState: AppState, onSnapBack: @escaping () -> Void, onClose: @escaping () -> Void) {
+        self.appState = appState
+        self.desktopHub = appState.desktopHub
+        self.onSnapBack = onSnapBack
+        self.onClose = onClose
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            topBar
+            Divider().opacity(0.4)
+
+            if !appState.useDesktopSyncMode, let error = appState.connectionError, !appState.isConnected {
+                connectionBanner(error)
+            }
+
+            Group {
+                if appState.screen == .settings {
+                    SettingsPopoverView(appState: appState)
+                } else if appState.useDesktopSyncMode {
+                    desktopSyncContent
+                } else {
+                    switch appState.screen {
+                    case .projectPicker:
+                        ProjectPickerView(appState: appState)
+                    case .chat:
+                        ChatView(appState: appState)
+                    case .history:
+                        HistoryDrawerView(appState: appState)
+                    case .settings:
+                        SettingsPopoverView(appState: appState)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background(Color.clear)
+    }
+
+    @ViewBuilder
+    private var desktopSyncContent: some View {
+        if desktopHub.isHubAlive, let originURL = desktopHub.webOriginURL {
+            DesktopWebView(
+                url: originURL,
+                csrfToken: desktopHub.csrfToken,
+                reloadToken: appState.webReloadToken,
+                onModalStateChange: { presenting in
+                    appState.isPresentingModal = presenting
+                }
+            )
+        } else {
+            VStack(spacing: 14) {
+                Spacer()
+                if desktopHub.isLaunchingDesktop {
+                    ProgressView()
+                        .controlSize(.regular)
+                    Text("正在拉起 Antigravity 桌面引擎...")
+                        .font(.system(size: 14, weight: .semibold))
+                    Text("启动完成后将自动进入实时同步小窗")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                } else {
+                    Image(systemName: "bolt.horizontal.circle")
+                        .font(.system(size: 34))
+                        .foregroundStyle(Color.accentColor)
+                    Text("Antigravity 主程序未运行")
+                        .font(.system(size: 14.5, weight: .semibold))
+                    Text("点击下方按钮拉起 Antigravity 后，小窗将与大窗口 100% 实时双向同步。")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 28)
+
+                    HStack(spacing: 10) {
+                        Button("启动 Antigravity") {
+                            desktopHub.launchDesktopAppIfNeeded()
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.regular)
+
+                        Button("切到离线 CLI 模式") {
+                            appState.useDesktopSyncMode = false
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.regular)
+                    }
+                    .padding(.top, 4)
+                }
+                Spacer()
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private var topBar: some View {
+        ZStack {
+            // Draggable title bar background (drag to move & auto-pin; double-click to snap back)
+            TitleBarDragHandle(onDoubleClick: onSnapBack)
+
+            HStack(spacing: 8) {
+                // Status dot + current context title
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(statusDotColor)
+                        .frame(width: 7, height: 7)
+                        .help(statusTooltip)
+
+                    if appState.useDesktopSyncMode && appState.screen != .settings {
+                        if desktopHub.runningCount > 0 {
+                            Text("运行中 \(desktopHub.runningCount)")
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(.green)
+                                .padding(.horizontal, 5.5)
+                                .padding(.vertical, 1.5)
+                                .background(Color.green.opacity(0.15))
+                                .clipShape(Capsule())
+                        }
+                    } else if appState.screen == .chat, let cwd = appState.currentCwd {
+                        Button {
+                            appState.screen = .projectPicker
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "folder.fill")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(.secondary)
+                                Text(URL(fileURLWithPath: cwd).lastPathComponent)
+                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .lineLimit(1)
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3.5)
+                            .background(Color.primary.opacity(0.07))
+                            .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .help("当前工作区：\(cwd)\n点击切换或新建项目对话")
+                    } else {
+                        Text(headerTitle)
+                            .font(.system(size: 13, weight: .semibold))
+                            .lineLimit(1)
+                    }
+                }
+
+                // Visual spacer that passes clicks down to TitleBarDragHandle
+                Color.clear
+                    .frame(maxWidth: .infinity, minHeight: 24)
+                    .allowsHitTesting(false)
+
+                // Action toolbar
+                HStack(spacing: 4) {
+                    if appState.isDetachedFromMenuBar {
+                        iconButton(
+                            systemName: "arrow.up.to.line.compact",
+                            isActive: true,
+                            help: "归位到状态栏图标下方（也可双击标题栏）"
+                        ) {
+                            onSnapBack()
+                        }
+                    }
+
+                    if appState.useDesktopSyncMode && appState.screen != .settings {
+                        iconButton(
+                            systemName: "arrow.clockwise",
+                            help: "重新加载界面"
+                        ) {
+                            appState.webReloadToken &+= 1
+                            Task { await desktopHub.pollOnce() }
+                        }
+                    } else {
+                        if appState.screen == .chat && appState.currentSessionId != nil {
+                            iconButton(
+                                systemName: "arrow.clockwise",
+                                help: "刷新当前对话（同步 Antigravity 磁盘最新记录）"
+                            ) {
+                                Task { await appState.refreshCurrentSession() }
+                            }
+                        }
+
+                        if appState.screen != .projectPicker {
+                            iconButton(systemName: "square.and.pencil", help: "新建对话（先选项目）") {
+                                appState.screen = .projectPicker
+                            }
+                        }
+
+                        iconButton(
+                            systemName: "clock.arrow.circlepath",
+                            isActive: appState.screen == .history,
+                            help: "历史对话"
+                        ) {
+                            if appState.screen == .history {
+                                appState.screen = appState.currentSessionId != nil ? .chat : .projectPicker
+                            } else {
+                                appState.screen = .history
+                                Task { await appState.refreshSessions() }
+                            }
+                        }
+                    }
+
+                    iconButton(systemName: "arrow.up.forward.app", help: "在 Antigravity 主窗口中打开") {
+                        appState.openInAntigravityDesktop()
+                    }
+
+                    iconButton(
+                        systemName: appState.isPinned ? "pin.fill" : "pin",
+                        isActive: appState.isPinned,
+                        help: appState.isPinned ? "取消钉住（点外部自动收起）" : "钉住窗口（保持置顶不收起）"
+                    ) {
+                        appState.isPinned.toggle()
+                    }
+
+                    iconButton(
+                        systemName: "gearshape",
+                        isActive: appState.screen == .settings,
+                        help: "设置"
+                    ) {
+                        if appState.screen == .settings {
+                            appState.screen = appState.currentSessionId != nil ? .chat : .projectPicker
+                        } else {
+                            appState.screen = .settings
+                        }
+                    }
+
+                    iconButton(systemName: "xmark", help: "收起窗口") {
+                        onClose()
+                    }
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+        }
+        .frame(height: appState.useDesktopSyncMode && appState.screen != .settings ? 32 : 42)
+    }
+
+    private var headerTitle: String {
+        switch appState.screen {
+        case .projectPicker: return "Antigravity"
+        case .chat: return appState.currentTitle
+        case .history: return "历史对话"
+        case .settings: return "设置"
+        }
+    }
+
+    private var statusTooltip: String {
+        if appState.useDesktopSyncMode {
+            if desktopHub.runningCount > 0 { return "Antigravity 正在执行 \(desktopHub.runningCount) 个任务" }
+            if desktopHub.isHubAlive { return "已与 Antigravity 桌面端实时同步" }
+            return "Antigravity 桌面端未运行"
+        }
+        return appState.isConnected ? "已连接 Antigravity CLI 引擎" : (appState.isConnecting ? "正在连接..." : "未连接")
+    }
+
+    private var statusDotColor: Color {
+        if appState.hasPendingPermission || appState.pendingAskQuestion != nil { return .orange }
+        if appState.isGenerating || desktopHub.runningCount > 0 { return .green }
+        if appState.useDesktopSyncMode {
+            return desktopHub.isHubAlive ? .accentColor : .red
+        }
+        if appState.isConnected { return .accentColor }
+        if appState.isConnecting { return .yellow }
+        return .red
+    }
+
+    private func iconButton(
+        systemName: String,
+        isActive: Bool = false,
+        help: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(isActive ? Color.accentColor : Color.primary.opacity(0.75))
+                .frame(width: 26, height: 26)
+                .background(isActive ? Color.accentColor.opacity(0.15) : Color.clear)
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .help(help)
+    }
+
+    private func connectionBanner(_ message: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+                .font(.system(size: 12))
+            Text(message)
+                .font(.system(size: 11.5))
+                .lineLimit(2)
+            Spacer()
+            Button("重试") {
+                Task { await appState.reconnect() }
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.mini)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background(Color.orange.opacity(0.12))
+    }
+}
+
+/// Native AppKit drag surface for the title bar: supports smooth OS-level window dragging and double-click snap-back.
+private struct TitleBarDragHandle: NSViewRepresentable {
+    let onDoubleClick: () -> Void
+
+    func makeNSView(context: Context) -> DragSurfaceView {
+        let view = DragSurfaceView()
+        view.onDoubleClick = onDoubleClick
+        return view
+    }
+
+    func updateNSView(_ nsView: DragSurfaceView, context: Context) {
+        nsView.onDoubleClick = onDoubleClick
+    }
+
+    final class DragSurfaceView: NSView {
+        var onDoubleClick: (() -> Void)?
+
+        override var mouseDownCanMoveWindow: Bool { true }
+
+        override func mouseDown(with event: NSEvent) {
+            if event.clickCount == 2 {
+                onDoubleClick?()
+                return
+            }
+            window?.performDrag(with: event)
+        }
+    }
+}

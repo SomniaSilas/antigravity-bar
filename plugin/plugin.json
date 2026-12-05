@@ -1,0 +1,12 @@
+{
+  "name": "antigravity-menubar",
+  "displayName": "Antigravity Bar (macOS 菜单栏浮窗)",
+  "version": "1.0.0",
+  "description": "macOS 顶部状态栏常驻悬浮 Agent 应用配套插件：安装、启停、配置快捷键与开机自启，关闭主窗口依然随时呼出完整 Antigravity Agent。",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "构建并安装 Antigravity Bar 到 /Applications 并启动",
+    "检查 Antigravity Bar 状态栏应用是否正在运行",
+    "修改 Antigravity Bar 的开机自启或重连后台配置"
+  ]
+}
