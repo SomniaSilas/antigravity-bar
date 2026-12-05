@@ -16,13 +16,32 @@
 - **双场景音频提示**：支持「等待回答 / 审批（默认 `Ping`）」与「任务执行完成（默认 `Glass`）」两种独立提示音，设置页支持试听、切换 12 种 macOS 系统音效或选择自定义本地音频文件。
 - **小窗专属紧凑排版**：输入框上方上下文选项自动压缩为单行彩色短标签胶囊；展开侧边栏时自动以 100% 宽度平铺小窗，点选对话/插件/新建对话后自动收起。
 
-## 环境要求
+## 傻瓜式安装（推荐，无需 Xcode）
+
+### 方式一：一行命令全自动安装（App + 插件 + 自动启动）
+
+打开 macOS「终端」，粘贴执行：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/SomniaSilas/antigravity-bar/main/scripts/install-from-release.sh | bash
+```
+
+### 方式二：下载 DMG 拖拽安装
+
+1. 前往 [Releases 页面](https://github.com/SomniaSilas/antigravity-bar/releases/latest) 下载 **`AntigravityBar-v1.0.0-macOS-arm64.dmg`**；
+2. 双击打开 DMG，把 **`AntigravityBar.app`** 拖入右侧 **`Applications`** 文件夹；
+3. 首次打开若 macOS 提示“无法验证开发者”（因未购 Apple Developer 付费签名），在终端执行一次：
+   ```bash
+   xattr -cr /Applications/AntigravityBar.app && open /Applications/AntigravityBar.app
+   ```
+
+---
+
+## 从源码构建（开发者）
 
 - macOS 14.0+（Apple Silicon / Intel）
 - Xcode Command Line Tools（内置 `swift`）
 - [Google Antigravity](https://antigravity.google) 桌面端（及可选 `agy` CLI）
-
-## 快速构建与安装
 
 ```bash
 # 1. 编译 release 版本并安装到 /Applications 后自动启动
