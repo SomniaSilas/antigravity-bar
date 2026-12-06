@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 
 struct RootPopoverView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var appState: AppState
     @ObservedObject var desktopHub: DesktopHubMonitor
     @State private var showRunningPopover: Bool = false
@@ -18,7 +19,9 @@ struct RootPopoverView: View {
     var body: some View {
         VStack(spacing: 0) {
             topBar
-            Divider().opacity(0.4)
+            if !appState.useDesktopSyncMode || appState.screen == .settings {
+                Divider().opacity(0.4)
+            }
 
             if !appState.useDesktopSyncMode, let error = appState.connectionError, !appState.isConnected {
                 connectionBanner(error)
@@ -131,10 +134,9 @@ struct RootPopoverView: View {
                                     .font(.system(size: 10.5, weight: .semibold))
                                     .foregroundStyle(
                                         LinearGradient(
-                                            colors: [
-                                                Color(red: 1.0, green: 0.72, blue: 0.76),
-                                                Color(red: 0.99, green: 0.84, blue: 0.56)
-                                            ],
+                                            colors: colorScheme == .dark
+                                                ? [Color(red: 1.0, green: 0.72, blue: 0.76), Color(red: 0.99, green: 0.84, blue: 0.56)]
+                                                : [Color(red: 0.80, green: 0.32, blue: 0.38), Color(red: 0.76, green: 0.48, blue: 0.10)],
                                             startPoint: .leading,
                                             endPoint: .trailing
                                         )
@@ -144,8 +146,8 @@ struct RootPopoverView: View {
                                     .background(
                                         LinearGradient(
                                             colors: [
-                                                Color(red: 0.97, green: 0.58, blue: 0.56).opacity(0.24),
-                                                Color(red: 0.96, green: 0.75, blue: 0.44).opacity(0.24)
+                                                Color(red: 0.97, green: 0.58, blue: 0.56).opacity(colorScheme == .dark ? 0.24 : 0.18),
+                                                Color(red: 0.96, green: 0.75, blue: 0.44).opacity(colorScheme == .dark ? 0.24 : 0.18)
                                             ],
                                             startPoint: .leading,
                                             endPoint: .trailing
@@ -154,7 +156,7 @@ struct RootPopoverView: View {
                                     .clipShape(Capsule())
                                     .overlay(
                                         Capsule()
-                                            .stroke(Color(red: 0.98, green: 0.72, blue: 0.58).opacity(0.45), lineWidth: 0.6)
+                                            .stroke(Color(red: 0.98, green: 0.72, blue: 0.58).opacity(colorScheme == .dark ? 0.48 : 0.55), lineWidth: 0.65)
                                     )
                             }
                             .buttonStyle(.plain)
@@ -310,6 +312,17 @@ struct RootPopoverView: View {
             .padding(.vertical, 4)
         }
         .frame(height: appState.useDesktopSyncMode && appState.screen != .settings ? 32 : 42)
+        .background(topBarBackground)
+    }
+
+    private var topBarBackground: Color {
+        if appState.useDesktopSyncMode && appState.screen != .settings {
+            // Solid unified surface matching Antigravity's native header below (no wallpaper bleed-through)
+            return colorScheme == .dark
+                ? Color(red: 0.082, green: 0.086, blue: 0.098)
+                : Color(red: 0.975, green: 0.976, blue: 0.982)
+        }
+        return .clear
     }
 
     private var headerTitle: String {
