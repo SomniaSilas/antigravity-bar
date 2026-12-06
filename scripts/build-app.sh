@@ -32,6 +32,9 @@ rm -rf "${APP_BUNDLE}"
 mkdir -p "${APP_BUNDLE}/Contents/MacOS" "${APP_BUNDLE}/Contents/Resources"
 cp "${BIN_PATH}" "${APP_BUNDLE}/Contents/MacOS/${APP_NAME}"
 cp "${ROOT_DIR}/Resources/Info.plist" "${APP_BUNDLE}/Contents/Info.plist"
+if [[ -f "${ROOT_DIR}/Resources/AppIcon.icns" ]]; then
+  cp "${ROOT_DIR}/Resources/AppIcon.icns" "${APP_BUNDLE}/Contents/Resources/AppIcon.icns"
+fi
 chmod +x "${APP_BUNDLE}/Contents/MacOS/${APP_NAME}"
 
 # Ad-hoc sign so macOS notifications & LaunchAgent treat it as a valid bundle
