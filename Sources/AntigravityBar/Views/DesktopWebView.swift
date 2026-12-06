@@ -158,19 +158,21 @@ struct DesktopWebView: NSViewRepresentable {
                 flex-shrink: 0 !important;
               }
               /* Hide trailing dropdown chevron icon inside each chip */
-              [data-agy-bar-chip] svg:last-of-type:not(:first-of-type) {
+              [data-agy-bar-chip] svg:last-of-type:not(:first-of-type),
+              [data-agy-bar-chip] > span:last-child svg:only-child {
                 display: none !important;
               }
 
+              /* Dark mode chip palette (default) */
               [data-agy-bar-chip="env"] {
-                background: rgba(59, 130, 246, 0.22) !important;
-                border-color: rgba(59, 130, 246, 0.36) !important;
-                color: #93c5fd !important;
+                background: rgba(59, 130, 246, 0.24) !important;
+                border-color: rgba(96, 165, 250, 0.42) !important;
+                color: #bfdbfe !important;
               }
               [data-agy-bar-chip="project"] {
-                background: rgba(168, 85, 247, 0.22) !important;
-                border-color: rgba(168, 85, 247, 0.36) !important;
-                color: #d8b4fe !important;
+                background: rgba(168, 85, 247, 0.24) !important;
+                border-color: rgba(192, 132, 252, 0.42) !important;
+                color: #e9d5ff !important;
                 max-width: 175px !important;
                 flex-shrink: 1 !important;
                 overflow: hidden !important;
@@ -182,9 +184,29 @@ struct DesktopWebView: NSViewRepresentable {
                 white-space: nowrap !important;
               }
               [data-agy-bar-chip="checkout"] {
-                background: rgba(20, 184, 166, 0.22) !important;
-                border-color: rgba(20, 184, 166, 0.36) !important;
-                color: #5eead4 !important;
+                background: rgba(20, 184, 166, 0.24) !important;
+                border-color: rgba(45, 212, 191, 0.42) !important;
+                color: #99f6e4 !important;
+              }
+
+              /* High-contrast Light mode chip palette */
+              html[data-agy-bar-theme="light"] [data-agy-bar-chip="env"] {
+                background: rgba(37, 99, 235, 0.12) !important;
+                border-color: rgba(37, 99, 235, 0.30) !important;
+                color: #1d4ed8 !important;
+              }
+              html[data-agy-bar-theme="light"] [data-agy-bar-chip="project"] {
+                background: rgba(126, 34, 206, 0.12) !important;
+                border-color: rgba(126, 34, 206, 0.28) !important;
+                color: #6b21a8 !important;
+              }
+              html[data-agy-bar-theme="light"] [data-agy-bar-chip="checkout"] {
+                background: rgba(13, 148, 136, 0.13) !important;
+                border-color: rgba(13, 148, 136, 0.32) !important;
+                color: #0f766e !important;
+              }
+              [data-agy-bar-chip] * {
+                color: inherit !important;
               }
 
               /* Full-width overlay sidebar when toggled open in narrow popover */
@@ -303,8 +325,22 @@ struct DesktopWebView: NSViewRepresentable {
 
             setAttrIfChanged(row, 'data-agy-bar-ctx-row', '1');
 
+            // Detect actual page theme (light vs dark) from body background luminance
+            try {
+              const bg = getComputedStyle(document.body).backgroundColor || '';
+              const m = bg.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)/);
+              let isLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+              if (m) {
+                const lum = 0.299 * (+m[1]) + 0.587 * (+m[2]) + 0.114 * (+m[3]);
+                isLight = lum > 140;
+              }
+              setAttrIfChanged(document.documentElement, 'data-agy-bar-theme', isLight ? 'light' : 'dark');
+            } catch (_) {}
+
             const rowButtons = Array.from(row.querySelectorAll('button'));
-            for (const btn of rowButtons) {
+            let projectAssigned = false;
+            for (let i = 0; i < rowButtons.length; i++) {
+              const btn = rowButtons[i];
               const txt = (btn.textContent || '').trim();
               if (!btn.title && txt) btn.title = txt;
 
@@ -315,7 +351,13 @@ struct DesktopWebView: NSViewRepresentable {
                 setAttrIfChanged(btn, 'data-agy-bar-chip', 'checkout');
                 replaceLeafText(btn, 'Local Checkout', 'Local');
               } else if (txt.length > 0 && rowButtons.length <= 4) {
-                setAttrIfChanged(btn, 'data-agy-bar-chip', 'project');
+                if (!projectAssigned) {
+                  setAttrIfChanged(btn, 'data-agy-bar-chip', 'project');
+                  projectAssigned = true;
+                } else {
+                  // Third chip (e.g. git branch like "main") gets distinct teal color
+                  setAttrIfChanged(btn, 'data-agy-bar-chip', 'checkout');
+                }
               }
             }
           }
