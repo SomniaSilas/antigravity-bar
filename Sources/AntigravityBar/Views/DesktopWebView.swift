@@ -8,6 +8,8 @@ struct DesktopWebView: NSViewRepresentable {
     let url: URL
     let csrfToken: String
     let reloadToken: Int
+    let navigateTarget: RunningConversation?
+    let navigateTick: Int
     let onModalStateChange: (Bool) -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -31,6 +33,7 @@ struct DesktopWebView: NSViewRepresentable {
 
         context.coordinator.loadedURL = url
         context.coordinator.lastReloadToken = reloadToken
+        context.coordinator.lastNavigateTick = navigateTick
         webView.load(URLRequest(url: url))
         return webView
     }
@@ -39,6 +42,7 @@ struct DesktopWebView: NSViewRepresentable {
         if context.coordinator.loadedURL != url || context.coordinator.lastReloadToken != reloadToken {
             context.coordinator.loadedURL = url
             context.coordinator.lastReloadToken = reloadToken
+            context.coordinator.lastNavigateTick = navigateTick
             webView.configuration.userContentController.removeAllUserScripts()
             let script = WKUserScript(
                 source: Self.makeBootstrapScript(csrfToken: csrfToken),
@@ -47,6 +51,19 @@ struct DesktopWebView: NSViewRepresentable {
             )
             webView.configuration.userContentController.addUserScript(script)
             webView.load(URLRequest(url: url))
+            return
+        }
+
+        if context.coordinator.lastNavigateTick != navigateTick, let target = navigateTarget {
+            context.coordinator.lastNavigateTick = navigateTick
+            let escapedId = target.id
+                .replacingOccurrences(of: "\\", with: "\\\\")
+                .replacingOccurrences(of: "'", with: "\\'")
+            let escapedTitle = target.title
+                .replacingOccurrences(of: "\\", with: "\\\\")
+                .replacingOccurrences(of: "'", with: "\\'")
+            let js = "window.__agyBarNavigateToConversation && window.__agyBarNavigateToConversation('\(escapedId)', '\(escapedTitle)');"
+            webView.evaluateJavaScript(js)
         }
     }
 
@@ -429,6 +446,42 @@ struct DesktopWebView: NSViewRepresentable {
             });
           }
 
+          window.__agyBarNavigateToConversation = function(convId, title) {
+            try {
+              // 1. If a link or item with the conversation ID is already in DOM, click it for instant SPA routing
+              if (convId) {
+                const byHref = document.querySelector(`a[href*="${convId}"], [data-conversation-id="${convId}"]`);
+                if (byHref) {
+                  byHref.click();
+                  return;
+                }
+              }
+
+              // 2. If a visible sidebar item matches the conversation title, click it
+              if (title) {
+                const items = Array.from(document.querySelectorAll('a, button, [role="listitem"], [role="button"]'));
+                const match = items.find(el => {
+                  const t = (el.textContent || '').trim();
+                  return t && (t === title || t.startsWith(title.slice(0, 16)));
+                });
+                if (match) {
+                  match.click();
+                  return;
+                }
+              }
+
+              // 3. Otherwise navigate via URL pattern (preserve existing SPA route prefix if current URL already has a UUID)
+              if (convId) {
+                const uuidRe = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+                if (uuidRe.test(window.location.href)) {
+                  window.location.href = window.location.href.replace(uuidRe, convId);
+                } else {
+                  window.location.href = new URL('/conversation/' + convId, window.location.origin).href;
+                }
+              }
+            } catch (_) {}
+          };
+
           if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', boot, { once: true });
           } else {
@@ -441,6 +494,7 @@ struct DesktopWebView: NSViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         var loadedURL: URL?
         var lastReloadToken: Int = 0
+        var lastNavigateTick: Int = 0
         let onModalStateChange: (Bool) -> Void
 
         init(onModalStateChange: @escaping (Bool) -> Void) {

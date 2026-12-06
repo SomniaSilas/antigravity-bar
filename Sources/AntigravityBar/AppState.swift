@@ -216,6 +216,16 @@ final class AppState: ObservableObject {
     }
     @Published var isCompactSidebarCollapsed: Bool = true
     @Published var webReloadToken: Int = 0
+    @Published var webNavigateTarget: RunningConversation? = nil
+    @Published var webNavigateTick: Int = 0
+
+    func openDesktopConversation(_ conv: RunningConversation) {
+        webNavigateTarget = conv
+        webNavigateTick &+= 1
+        if screen == .settings {
+            screen = .chat
+        }
+    }
 
     // Settings
     @Published var hotKeyPresetId: String {

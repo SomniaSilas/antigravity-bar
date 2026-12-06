@@ -1,6 +1,11 @@
 import AppKit
 import Foundation
 
+struct RunningConversation: Identifiable, Equatable {
+    let id: String
+    let title: String
+}
+
 /// Monitors the running Antigravity Desktop Hub (via official plugin sidecar status.json
 /// with direct hub discovery fallback) to provide:
 /// 1. Same-origin live web UI URL + CSRF token for 100% real-time bidirectional sync
@@ -14,6 +19,7 @@ final class DesktopHubMonitor: ObservableObject {
     @Published var csrfToken: String = ""
     @Published var runningCount: Int = 0
     @Published var runningTitles: [String] = []
+    @Published var runningConversations: [RunningConversation] = []
     @Published var isWaitingForInput: Bool = false
     @Published var hasUnreadDesktopCompletion: Bool = false
 
@@ -148,8 +154,10 @@ final class DesktopHubMonitor: ObservableObject {
         }
 
         let prev = self.previousRunningCount
+        let paired = zip(runningIds, runningTitles).map { RunningConversation(id: $0.0, title: $0.1) }
         if self.runningCount != runningCount { self.runningCount = runningCount }
         if self.runningTitles != runningTitles { self.runningTitles = runningTitles }
+        if self.runningConversations != paired { self.runningConversations = paired }
         self.previousRunningCount = runningCount
 
         // Detect pending ask_question (e.g. /grill-me) while conversation is running

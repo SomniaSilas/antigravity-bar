@@ -4,6 +4,7 @@ import SwiftUI
 struct RootPopoverView: View {
     @ObservedObject var appState: AppState
     @ObservedObject var desktopHub: DesktopHubMonitor
+    @State private var showRunningPopover: Bool = false
     let onSnapBack: () -> Void
     let onClose: () -> Void
 
@@ -53,6 +54,8 @@ struct RootPopoverView: View {
                 url: originURL,
                 csrfToken: desktopHub.csrfToken,
                 reloadToken: appState.webReloadToken,
+                navigateTarget: appState.webNavigateTarget,
+                navigateTick: appState.webNavigateTick,
                 onModalStateChange: { presenting in
                     appState.isPresentingModal = presenting
                 }
@@ -116,35 +119,82 @@ struct RootPopoverView: View {
 
                     if appState.useDesktopSyncMode && appState.screen != .settings {
                         if desktopHub.runningCount > 0 {
-                            Text("运行中 \(desktopHub.runningCount)")
-                                .font(.system(size: 10.5, weight: .semibold))
-                                .foregroundStyle(
-                                    LinearGradient(
-                                        colors: [
-                                            Color(red: 1.0, green: 0.72, blue: 0.76),
-                                            Color(red: 0.99, green: 0.84, blue: 0.56)
-                                        ],
-                                        startPoint: .leading,
-                                        endPoint: .trailing
+                            Button {
+                                if desktopHub.runningConversations.count == 1,
+                                   let only = desktopHub.runningConversations.first {
+                                    appState.openDesktopConversation(only)
+                                } else {
+                                    showRunningPopover.toggle()
+                                }
+                            } label: {
+                                Text("运行中 \(desktopHub.runningCount)")
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .foregroundStyle(
+                                        LinearGradient(
+                                            colors: [
+                                                Color(red: 1.0, green: 0.72, blue: 0.76),
+                                                Color(red: 0.99, green: 0.84, blue: 0.56)
+                                            ],
+                                            startPoint: .leading,
+                                            endPoint: .trailing
+                                        )
                                     )
-                                )
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 2)
-                                .background(
-                                    LinearGradient(
-                                        colors: [
-                                            Color(red: 0.97, green: 0.58, blue: 0.56).opacity(0.24),
-                                            Color(red: 0.96, green: 0.75, blue: 0.44).opacity(0.24)
-                                        ],
-                                        startPoint: .leading,
-                                        endPoint: .trailing
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2)
+                                    .background(
+                                        LinearGradient(
+                                            colors: [
+                                                Color(red: 0.97, green: 0.58, blue: 0.56).opacity(0.24),
+                                                Color(red: 0.96, green: 0.75, blue: 0.44).opacity(0.24)
+                                            ],
+                                            startPoint: .leading,
+                                            endPoint: .trailing
+                                        )
                                     )
-                                )
-                                .clipShape(Capsule())
-                                .overlay(
-                                    Capsule()
-                                        .stroke(Color(red: 0.98, green: 0.72, blue: 0.58).opacity(0.45), lineWidth: 0.6)
-                                )
+                                    .clipShape(Capsule())
+                                    .overlay(
+                                        Capsule()
+                                            .stroke(Color(red: 0.98, green: 0.72, blue: 0.58).opacity(0.45), lineWidth: 0.6)
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                            .help(desktopHub.runningCount == 1 ? "点击直接进入正在运行的任务" : "点击查看并切换正在运行的任务")
+                            .popover(isPresented: $showRunningPopover, arrowEdge: .bottom) {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text("正在运行的任务 (\(desktopHub.runningConversations.count))")
+                                        .font(.system(size: 11.5, weight: .semibold))
+                                        .foregroundStyle(.secondary)
+                                        .padding(.horizontal, 4)
+
+                                    ForEach(desktopHub.runningConversations) { conv in
+                                        Button {
+                                            showRunningPopover = false
+                                            appState.openDesktopConversation(conv)
+                                        } label: {
+                                            HStack(spacing: 8) {
+                                                Circle()
+                                                    .fill(Color(red: 0.97, green: 0.63, blue: 0.54))
+                                                    .frame(width: 6.5, height: 6.5)
+                                                Text(conv.title)
+                                                    .font(.system(size: 12.5, weight: .medium))
+                                                    .foregroundStyle(.primary)
+                                                    .lineLimit(1)
+                                                Spacer()
+                                                Image(systemName: "arrow.right")
+                                                    .font(.system(size: 10, weight: .semibold))
+                                                    .foregroundStyle(.secondary)
+                                            }
+                                            .padding(.horizontal, 8)
+                                            .padding(.vertical, 6)
+                                            .background(Color.primary.opacity(0.055))
+                                            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                                .padding(10)
+                                .frame(minWidth: 230, maxWidth: 300)
+                            }
                         }
                     } else if appState.screen == .chat, let cwd = appState.currentCwd {
                         Button {
