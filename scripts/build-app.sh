@@ -35,6 +35,9 @@ cp "${ROOT_DIR}/Resources/Info.plist" "${APP_BUNDLE}/Contents/Info.plist"
 if [[ -f "${ROOT_DIR}/Resources/AppIcon.icns" ]]; then
   cp "${ROOT_DIR}/Resources/AppIcon.icns" "${APP_BUNDLE}/Contents/Resources/AppIcon.icns"
 fi
+if [[ -f "${ROOT_DIR}/Resources/Assets.car" ]]; then
+  cp "${ROOT_DIR}/Resources/Assets.car" "${APP_BUNDLE}/Contents/Resources/Assets.car"
+fi
 chmod +x "${APP_BUNDLE}/Contents/MacOS/${APP_NAME}"
 
 # Ad-hoc sign so macOS notifications & LaunchAgent treat it as a valid bundle
