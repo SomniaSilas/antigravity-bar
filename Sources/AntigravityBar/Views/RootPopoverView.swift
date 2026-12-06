@@ -117,12 +117,34 @@ struct RootPopoverView: View {
                     if appState.useDesktopSyncMode && appState.screen != .settings {
                         if desktopHub.runningCount > 0 {
                             Text("运行中 \(desktopHub.runningCount)")
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundStyle(.green)
-                                .padding(.horizontal, 5.5)
-                                .padding(.vertical, 1.5)
-                                .background(Color.green.opacity(0.15))
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundStyle(
+                                    LinearGradient(
+                                        colors: [
+                                            Color(red: 1.0, green: 0.72, blue: 0.76),
+                                            Color(red: 0.99, green: 0.84, blue: 0.56)
+                                        ],
+                                        startPoint: .leading,
+                                        endPoint: .trailing
+                                    )
+                                )
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(
+                                    LinearGradient(
+                                        colors: [
+                                            Color(red: 0.97, green: 0.58, blue: 0.56).opacity(0.24),
+                                            Color(red: 0.96, green: 0.75, blue: 0.44).opacity(0.24)
+                                        ],
+                                        startPoint: .leading,
+                                        endPoint: .trailing
+                                    )
+                                )
                                 .clipShape(Capsule())
+                                .overlay(
+                                    Capsule()
+                                        .stroke(Color(red: 0.98, green: 0.72, blue: 0.58).opacity(0.45), lineWidth: 0.6)
+                                )
                         }
                     } else if appState.screen == .chat, let cwd = appState.currentCwd {
                         Button {
@@ -259,8 +281,12 @@ struct RootPopoverView: View {
     }
 
     private var statusDotColor: Color {
-        if appState.hasPendingPermission || appState.pendingAskQuestion != nil { return .orange }
-        if appState.isGenerating || desktopHub.runningCount > 0 { return .green }
+        if appState.hasPendingPermission || appState.pendingAskQuestion != nil || desktopHub.isWaitingForInput {
+            return Color(red: 0.96, green: 0.65, blue: 0.14)
+        }
+        if appState.isGenerating || desktopHub.runningCount > 0 {
+            return Color(red: 0.97, green: 0.63, blue: 0.54)
+        }
         if appState.useDesktopSyncMode {
             return desktopHub.isHubAlive ? .accentColor : .red
         }
